@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Claude Limit Screen Redesign — Prototype</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, 'SF Pro Text', 'Helvetica Neue', sans-serif; background: #f9f7f4; margin: 0; padding: 0; }
+
+  .prototype-wrapper {
+    width: 100%; min-height: 100vh;
+    position: relative;
+    background: #f9f7f4;
+  }
+
+  /* Top bar */
+  .top-bar {
+    height: 48px; background: white; border-bottom: 1px solid #e8e4de;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 600; color: #1a1714; letter-spacing: -0.01em;
+  }
+
+  /* Conversation BG */
+  .conversation-bg {
+    padding: 24px 40px; min-height: 200px; opacity: 0.35; filter: blur(2px);
+  }
+  .user-msg {
+    background: #f0ede8; border-radius: 16px; padding: 14px 18px;
+    max-width: 70%; font-size: 13px; color: #5a5549; line-height: 1.5; margin-bottom: 14px;
+  }
+  .claude-msg {
+    background: white; border-radius: 16px; padding: 14px 18px;
+    margin-left: auto; max-width: 85%; font-size: 13px; color: #2d2a26;
+    line-height: 1.6; border: 1px solid #e8e4de;
+  }
+  .claude-msg .title { font-weight: 600; color: #c96442; margin-bottom: 6px; }
+  .claude-msg .generating { margin-top: 10px; padding-top: 8px; border-top: 1px solid #eee; color: #999; font-size: 11px; font-style: italic; }
+
+  /* Modal overlay */
+  .modal-overlay {
+    position: absolute; inset: 0;
+    background: rgba(30, 27, 22, 0.45);
+    backdrop-filter: blur(8px);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 10; padding: 20px;
+  }
+  .modal-overlay.hidden { display: none; }
+
+  /* Modal card */
+  .modal-card {
+    background: white; border-radius: 20px; width: 100%; max-width: 520px;
+    box-shadow: 0 24px 80px rgba(0,0,0,0.18), 0 4px 16px rgba(0,0,0,0.08);
+    overflow: hidden;
+  }
+  .modal-card.narrow { max-width: 440px; }
+
+  /* Context preview */
+  .context-preview {
+    background: linear-gradient(135deg, #faf5f0, #f5efe8);
+    padding: 24px 28px 18px; border-bottom: 1px solid #e8e2d9;
+  }
+  .context-label {
+    display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
+  }
+  .pulse-dot {
+    width: 8px; height: 8px; border-radius: 50%; background: #e09860;
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  .context-label span {
+    font-size: 11px; font-weight: 600; letter-spacing: 0.04em;
+    color: #b07840; text-transform: uppercase;
+  }
+  .context-text {
+    font-size: 14px; color: #3d3830; line-height: 1.55;
+    font-family: Georgia, serif; font-style: italic;
+  }
+  .context-meta { margin-top: 8px; font-size: 11px; color: #9a8e7f; }
+
+  /* Modal body */
+  .modal-body { padding: 22px 28px 24px; }
+  .modal-body h2 { font-size: 19px; font-weight: 700; color: #1a1714; margin-bottom: 5px; }
+  .modal-body .subtitle { font-size: 13px; color: #7a7168; line-height: 1.5; margin-bottom: 16px; }
+
+  /* Option buttons */
+  .opt-btn {
+    display: flex; align-items: center; justify-content: space-between;
+    width: 100%; padding: 14px 18px; border-radius: 12px;
+    cursor: pointer; transition: all 0.15s ease; border: none; text-align: left;
+    margin-bottom: 8px;
+  }
+  .opt-btn:hover { transform: translateY(-1px); }
+  .opt-btn.primary { background: #c96442; }
+  .opt-btn.primary:hover { background: #b55838; }
+  .opt-btn.primary .opt-title { color: white; font-size: 14px; font-weight: 600; }
+  .opt-btn.primary .opt-sub { color: rgba(255,255,255,0.8); font-size: 12px; margin-top: 2px; }
+  .opt-btn.primary .opt-price { color: white; font-size: 17px; font-weight: 700; white-space: nowrap; margin-left: 16px; }
+
+  .opt-btn.secondary { background: white; border: 1.5px solid #d9d3ca; }
+  .opt-btn.secondary:hover { border-color: #c96442; }
+  .opt-btn.secondary .opt-title { color: #1a1714; font-size: 14px; font-weight: 600; }
+  .opt-btn.secondary .opt-sub { color: #7a7168; font-size: 12px; margin-top: 2px; }
+  .opt-btn.secondary .opt-price { color: #1a1714; font-size: 17px; font-weight: 700; white-space: nowrap; margin-left: 16px; }
+  .opt-btn.secondary .opt-price .per { font-size: 12px; font-weight: 400; color: #7a7168; }
+
+  .badge {
+    display: inline-block; font-size: 9px; font-weight: 700; color: #c96442;
+    background: #fef3ed; padding: 2px 7px; border-radius: 10px;
+    letter-spacing: 0.03em; text-transform: uppercase; margin-left: 6px; vertical-align: middle;
+  }
+
+  .wait-link {
+    display: block; width: 100%; padding: 8px; margin-top: 2px;
+    background: none; border: none; font-size: 12px; color: #9a8e7f;
+    cursor: pointer; text-decoration: underline; text-underline-offset: 3px;
+    text-align: center;
+  }
+
+  /* Back button */
+  .back-btn {
+    background: none; border: none; cursor: pointer;
+    font-size: 13px; color: #7a7168; margin-bottom: 14px; padding: 0;
+  }
+
+  /* Nudge box */
+  .nudge {
+    background: #faf5f0; border-radius: 8px; padding: 9px 13px;
+    margin-bottom: 14px; border: 1px solid #e8dfd4;
+    font-size: 11px; color: #8a7d6d; line-height: 1.4;
+  }
+
+  /* Price summary */
+  .price-summary {
+    background: #f5f3f0; border-radius: 10px; padding: 12px 14px; margin-bottom: 20px;
+  }
+  .price-row { display: flex; justify-content: space-between; font-size: 13px; color: #3d3830; }
+  .price-row.total { font-weight: 700; color: #1a1714; padding-top: 6px; margin-top: 6px; border-top: 1px solid #ddd; }
+
+  /* Action buttons */
+  .action-btn {
+    width: 100%; padding: 13px; border-radius: 12px; border: none;
+    font-size: 14px; font-weight: 600; cursor: pointer; transition: background 0.15s ease;
+  }
+  .action-btn.primary { background: #c96442; color: white; }
+  .action-btn.primary:hover { background: #b55838; }
+
+  /* Upsell link */
+  .upsell-link {
+    display: block; width: 100%; padding: 7px; margin-top: 3px;
+    background: none; border: none; font-size: 11px; color: #c96442;
+    cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-align: center;
+  }
+
+  /* Feature list */
+  .feat-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
+  .feat-item { display: flex; align-items: center; gap: 9px; font-size: 13px; }
+  .feat-icon {
+    width: 19px; height: 19px; border-radius: 50%; display: flex;
+    align-items: center; justify-content: center; font-size: 10px; flex-shrink: 0;
+  }
+  .feat-icon.yes { background: #f0ebe4; color: #c96442; }
+  .feat-icon.no { background: #f5f3f0; color: #ccc; }
+  .feat-item.disabled { color: #b5ad9f; }
+  .feat-item.disabled .pro-tag { font-size: 10px; color: #ccc; margin-left: 2px; }
+
+  /* Two-button row */
+  .btn-row { display: flex; gap: 10px; margin-bottom: 10px; }
+  .btn-row .choose-btn {
+    flex: 1; padding: 13px 10px; border-radius: 12px;
+    font-size: 13px; font-weight: 600; cursor: pointer; text-align: center;
+    transition: background 0.15s ease;
+  }
+  .btn-row .choose-btn.fill { background: #c96442; border: none; color: white; }
+  .btn-row .choose-btn.fill:hover { background: #b55838; }
+  .btn-row .choose-btn.outline { background: white; border: 1.5px solid #c96442; color: #c96442; }
+  .btn-row .choose-btn.outline:hover { background: #fef3ed; }
+  .btn-row .choose-btn .sub { font-size: 10px; font-weight: 400; margin-top: 2px; }
+  .btn-row .choose-btn.fill .sub { opacity: 0.85; }
+
+  /* Comparison table */
+  .comp-table { border-radius: 10px; overflow: hidden; border: 1px solid #e8e2d9; margin-bottom: 20px; }
+  .comp-row { display: grid; grid-template-columns: 1.2fr 1fr 1fr 1fr; padding: 8px 0; }
+  .comp-row.header { background: #1a1714; padding: 9px 0; }
+  .comp-row.header .comp-cell { color: white; font-size: 11px; font-weight: 600; text-align: center; }
+  .comp-row.header .comp-cell:first-child { color: transparent; }
+  .comp-row.price-row-tbl { background: #faf8f5; border-bottom: 1px solid #e8e2d9; }
+  .comp-row.feat-row { border-bottom: 1px solid #f0ece6; }
+  .comp-row.feat-row:last-child { border-bottom: none; }
+  .comp-row.feat-row:nth-child(even) { background: #fdfcfa; }
+  .comp-cell { font-size: 11px; color: #3d3830; text-align: center; align-self: center; padding: 0 4px; }
+  .comp-cell:first-child { text-align: left; padding-left: 12px; color: #7a7168; }
+  .comp-cell.price { font-size: 14px; font-weight: 700; color: #1a1714; }
+  .comp-cell.price .per { font-size: 10px; font-weight: 400; color: #7a7168; }
+  .comp-cell.highlight { color: #c96442; font-weight: 600; }
+  .comp-cell.dim { color: #ccc; }
+  .rec-tag { font-size: 8px; color: #e09860; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; margin-top: 2px; }
+
+  /* Success */
+  .success-icon {
+    width: 52px; height: 52px; border-radius: 50%; background: #e8f5e8;
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto 18px; font-size: 22px; color: #4a9; 
+  }
+  .success-body { text-align: center; padding: 36px 28px 28px; }
+  .success-body h2 { font-size: 19px; font-weight: 700; color: #1a1714; margin-bottom: 6px; }
+  .success-body .subtitle { margin-bottom: 24px; }
+  .stripe-note { margin-top: 14px; font-size: 10px; color: #aaa; font-style: italic; text-align: center; }
+
+  /* Nav bar */
+  .nav-bar {
+    display: flex; gap: 6px; justify-content: center; align-items: center;
+    padding: 10px 16px; background: rgba(26,23,20,0.92); backdrop-filter: blur(8px);
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 30;
+  }
+  .nav-label { font-size: 10px; color: rgba(255,255,255,0.4); margin-right: 4px; }
+  .nav-btn {
+    padding: 5px 10px; border-radius: 6px;
+    background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.12);
+    color: white; font-size: 10px; cursor: pointer; transition: background 0.15s;
+  }
+  .nav-btn.active { background: rgba(201,100,66,0.8); }
+  .nav-btn:hover { background: rgba(255,255,255,0.2); }
+</style>
+</head>
+<body>
+
+<div class="prototype-wrapper">
+  <div class="top-bar">Claude</div>
+
+  <!-- Conversation BG -->
+  <div class="conversation-bg">
+    <div class="user-msg">Can you write an 11-page analysis of the shoe-thrifting market in the US? Include market size, growth trends, key players, and consumer demographics.</div>
+    <div class="claude-msg">
+      <div class="title">The Shoe-Thrifting Market: A Comprehensive Analysis</div>
+      The US shoe-thrifting market has experienced remarkable growth over the past five years, driven by shifting consumer attitudes toward sustainability, the rise of resale platforms, and increasing price consciousness among younger demographics...
+      <div class="generating">● ● ● generating...</div>
+    </div>
+  </div>
+
+  <!-- SCREEN 1: Limit -->
+  <div class="modal-overlay" id="screen-limit">
+    <div class="modal-card">
+      <div class="context-preview">
+        <div class="context-label">
+          <div class="pulse-dot"></div>
+          <span>Claude was working on your request</span>
+        </div>
+        <div class="context-text">"The Shoe-Thrifting Market: A Comprehensive Analysis — The US shoe-thrifting market has experienced remarkable growth over the past five years, driven by shifting consumer attitudes toward..."</div>
+        <div class="context-meta">~11 pages · 6 sections remaining</div>
+      </div>
+      <div class="modal-body">
+        <h2>You've reached your free usage limit</h2>
+        <p class="subtitle">Your limit resets in approximately 4 hours and 23 minutes. Or, continue now:</p>
+
+        <button class="opt-btn primary" onclick="show('daypass')">
+          <div>
+            <div class="opt-title">Continue with a Day Pass</div>
+            <div class="opt-sub">Unlimited usage until midnight · One-time purchase</div>
+          </div>
+          <div class="opt-price">$2.99</div>
+        </button>
+
+        <button class="opt-btn secondary" onclick="show('starter')">
+          <div>
+            <div class="opt-title">Subscribe to Claude Starter</div>
+            <div class="opt-sub">2x usage every day · $8/mo billed annually</div>
+          </div>
+          <div class="opt-price">$9.99<span class="per">/mo</span></div>
+        </button>
+
+        <button class="opt-btn secondary" onclick="show('pro')">
+          <div>
+            <div class="opt-title">Subscribe to Claude Pro <span class="badge">Most popular</span></div>
+            <div class="opt-sub">5x usage · Opus · Claude Code · Research · Cowork</div>
+          </div>
+          <div class="opt-price">$20<span class="per">/mo</span></div>
+        </button>
+
+        <button class="wait-link">No thanks, I'll wait for my limit to reset</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 2: Day Pass -->
+  <div class="modal-overlay hidden" id="screen-daypass">
+    <div class="modal-card narrow">
+      <div class="modal-body">
+        <button class="back-btn" onclick="show('limit')">← Back</button>
+        <h2>Day Pass · $2.99</h2>
+        <p class="subtitle">Unlimited Claude usage until 12:00 AM PT tonight. One-time purchase — no subscription required.</p>
+
+        <div class="nudge">You've bought 2 day passes this month. Claude Starter ($9.99/mo) might save you money.</div>
+
+        <div class="price-summary">
+          <div class="price-row"><span>Day Pass (1x)</span><span>$2.99</span></div>
+          <div class="price-row total"><span>Total</span><span>$2.99</span></div>
+        </div>
+
+        <button class="action-btn primary" onclick="show('success-daypass')">Purchase Day Pass</button>
+        <button class="upsell-link" onclick="show('starter')">Subscribe to Claude Starter instead ($9.99/mo) →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 3: Starter -->
+  <div class="modal-overlay hidden" id="screen-starter">
+    <div class="modal-card narrow">
+      <div class="modal-body">
+        <button class="back-btn" onclick="show('limit')">← Back</button>
+        <h2>Claude Starter</h2>
+        <p class="subtitle">More Claude, every day. Double your free-tier usage for the conversations that matter.</p>
+
+        <div class="feat-list">
+          <div class="feat-item"><div class="feat-icon yes">✓</div> 2x daily usage vs. Free</div>
+          <div class="feat-item"><div class="feat-icon yes">✓</div> Sonnet model</div>
+          <div class="feat-item"><div class="feat-icon yes">✓</div> Projects, Artifacts, web search, memory</div>
+          <div class="feat-item"><div class="feat-icon yes">✓</div> All MCP connectors</div>
+          <div class="feat-item disabled"><div class="feat-icon no">—</div> Opus model <span class="pro-tag">(Pro)</span></div>
+          <div class="feat-item disabled"><div class="feat-icon no">—</div> Claude Code <span class="pro-tag">(Pro)</span></div>
+          <div class="feat-item disabled"><div class="feat-icon no">—</div> Research <span class="pro-tag">(Pro)</span></div>
+          <div class="feat-item disabled"><div class="feat-icon no">—</div> Cowork <span class="pro-tag">(Pro)</span></div>
+        </div>
+
+        <div class="btn-row">
+          <button class="choose-btn fill" onclick="show('success-starter')">
+            Subscribe monthly
+            <div class="sub">$9.99/month</div>
+          </button>
+          <button class="choose-btn outline" onclick="show('success-starter')">
+            Subscribe annually
+            <div class="sub">$8/mo, billed yearly · save 20%</div>
+          </button>
+        </div>
+
+        <button class="upsell-link" onclick="show('pro')">Upgrade to Claude Pro instead ($20/mo) →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 4: Pro -->
+  <div class="modal-overlay hidden" id="screen-pro">
+    <div class="modal-card">
+      <div class="modal-body">
+        <button class="back-btn" onclick="show('limit')">← Back</button>
+        <h2>Claude Pro</h2>
+        <p class="subtitle">The full Claude experience. More usage, better models, and access to Claude Code, Cowork, and Research.</p>
+
+        <div class="comp-table">
+          <div class="comp-row header">
+            <div class="comp-cell"></div>
+            <div class="comp-cell">Starter</div>
+            <div class="comp-cell">Pro<div class="rec-tag">Recommended</div></div>
+            <div class="comp-cell">Max</div>
+          </div>
+          <div class="comp-row price-row-tbl">
+            <div class="comp-cell" style="font-weight:600">Price</div>
+            <div class="comp-cell price">$9.99<span class="per">/mo</span></div>
+            <div class="comp-cell price">$20<span class="per">/mo</span></div>
+            <div class="comp-cell price">$100<span class="per">/mo</span></div>
+          </div>
+          <div class="comp-row feat-row">
+            <div class="comp-cell">Usage</div>
+            <div class="comp-cell">2x Free</div>
+            <div class="comp-cell highlight">5x Free</div>
+            <div class="comp-cell">25x Free</div>
+          </div>
+          <div class="comp-row feat-row">
+            <div class="comp-cell">Models</div>
+            <div class="comp-cell">Sonnet</div>
+            <div class="comp-cell highlight">Sonnet + Opus</div>
+            <div class="comp-cell">Sonnet + Opus</div>
+          </div>
+          <div class="comp-row feat-row">
+            <div class="comp-cell">Claude Code</div>
+            <div class="comp-cell dim">—</div>
+            <div class="comp-cell highlight">✓</div>
+            <div class="comp-cell">✓</div>
+          </div>
+          <div class="comp-row feat-row">
+            <div class="comp-cell">Cowork</div>
+            <div class="comp-cell dim">—</div>
+            <div class="comp-cell highlight">✓</div>
+            <div class="comp-cell">✓</div>
+          </div>
+          <div class="comp-row feat-row">
+            <div class="comp-cell">Research</div>
+            <div class="comp-cell dim">—</div>
+            <div class="comp-cell highlight">✓</div>
+            <div class="comp-cell">✓</div>
+          </div>
+          <div class="comp-row feat-row">
+            <div class="comp-cell">Priority access</div>
+            <div class="comp-cell dim">—</div>
+            <div class="comp-cell dim">—</div>
+            <div class="comp-cell">✓</div>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button class="choose-btn fill" onclick="show('success-pro')">
+            Subscribe monthly
+            <div class="sub">$20/month</div>
+          </button>
+          <button class="choose-btn outline" onclick="show('success-pro')">
+            Subscribe annually
+            <div class="sub">$17/mo, billed yearly · save 15%</div>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 5a: Success - Day Pass -->
+  <div class="modal-overlay hidden" id="screen-success-daypass">
+    <div class="modal-card narrow">
+      <div class="success-body">
+        <div class="success-icon">✓</div>
+        <h2>You're all set!</h2>
+        <p class="subtitle">Day Pass active until midnight. Claude is continuing your analysis.</p>
+        <button class="action-btn primary" onclick="show('limit')">Continue working</button>
+        <p class="stripe-note">Note: Payment collection not prototyped. Would use Anthropic's existing Stripe checkout.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 5b: Success - Starter -->
+  <div class="modal-overlay hidden" id="screen-success-starter">
+    <div class="modal-card narrow">
+      <div class="success-body">
+        <div class="success-icon">✓</div>
+        <h2>Welcome to Claude Starter!</h2>
+        <p class="subtitle">Your usage limit has been doubled. Claude is continuing your analysis.</p>
+        <button class="action-btn primary" onclick="show('limit')">Continue working</button>
+        <p class="stripe-note">Note: Payment collection not prototyped. Would use Anthropic's existing Stripe checkout.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 5c: Success - Pro -->
+  <div class="modal-overlay hidden" id="screen-success-pro">
+    <div class="modal-card narrow">
+      <div class="success-body">
+        <div class="success-icon">✓</div>
+        <h2>Welcome to Claude Pro!</h2>
+        <p class="subtitle">You now have 5x usage, Opus, Claude Code, Research, and Cowork. Claude is continuing your analysis.</p>
+        <button class="action-btn primary" onclick="show('limit')">Continue working</button>
+        <p class="stripe-note">Note: Payment collection not prototyped. Would use Anthropic's existing Stripe checkout.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Nav bar -->
+  <div class="nav-bar">
+    <span class="nav-label">PROTOTYPE:</span>
+    <button class="nav-btn active" id="nav-limit" onclick="show('limit')">Limit Screen</button>
+    <button class="nav-btn" id="nav-daypass" onclick="show('daypass')">Day Pass</button>
+    <button class="nav-btn" id="nav-starter" onclick="show('starter')">Starter</button>
+    <button class="nav-btn" id="nav-pro" onclick="show('pro')">Pro</button>
+    <button class="nav-btn" id="nav-success" onclick="show('success-daypass')">Success</button>
+  </div>
+</div>
+
+<script>
+  const screens = ['limit','daypass','starter','pro','success-daypass','success-starter','success-pro'];
+  const navMap = { limit:'nav-limit', daypass:'nav-daypass', starter:'nav-starter', pro:'nav-pro',
+    'success-daypass':'nav-success', 'success-starter':'nav-success', 'success-pro':'nav-success' };
+
+  function show(id) {
+    screens.forEach(s => {
+      const el = document.getElementById('screen-' + s);
+      if (el) el.classList.toggle('hidden', s !== id);
+    });
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    const navId = navMap[id];
+    if (navId) document.getElementById(navId).classList.add('active');
+  }
+</script>
+
+</body>
+</html>
